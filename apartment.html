@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>ระบบบันทึกค่าหอพัก รุ่งแสงอพาร์ทเมนต์</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+  font-family: Tahoma;
+  background:#e9efff;
+  margin:0;
+}
+
+.header{
+  background:#0b63ff;
+  color:white;
+  text-align:center;
+  padding:25px 10px;
+  font-size:22px;
+  font-weight:bold;
+}
+
+.container{
+  background:white;
+  width:90%;
+  max-width:850px;
+  margin:20px auto;
+  padding:25px;
+  border-radius:12px;
+  box-shadow:0 0 10px #9bb2ff;
+}
+
+label{
+  font-size:14px;
+}
+
+input{
+  width:100%;
+  padding:10px;
+  border-radius:8px;
+  border:1px solid #ccc;
+}
+
+.row{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:15px;
+}
+
+.section{
+  margin-top:20px;
+  background:#f7f8ff;
+  padding:15px;
+  border-radius:10px;
+  border:1px solid #d6ddff;
+}
+
+.total-box{
+  background:#f7fcff;
+  padding:20px;
+  border-radius:12px;
+  border:2px solid #bee8ff;
+  text-align:right;
+  font-size:20px;
+  margin-top:10px;
+  color:#003e91;
+  font-weight:bold;
+}
+
+button{
+  width:100%;
+  background:#0b63ff;
+  color:white;
+  border:none;
+  padding:12px;
+  border-radius:10px;
+  font-size:16px;
+  margin-top:15px;
+}
+
+button:hover{
+  opacity:0.9;
+  cursor:pointer;
+}
+
+.checkbox-row{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+
+@media(max-width:600px){
+  .row{
+    grid-template-columns:1fr;
+  }
+  .header{
+    font-size:18px;
+  }
+}
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+</head>
+<body>
+
+<div class="header">
+ระบบบันทึกข้อมูลค่าหอพัก<br>
+หอพักรุ่งแสงอพาร์ทเมนต์
+</div>
+
+<div class="container">
+
+<div class="row">
+<div>
+<label>เลขห้อง</label>
+<input id="room">
+</div>
+
+<div>
+<label>ค่าห้อง (บาท)</label>
+<input type="number" id="room_price" value="3000">
+</div>
+</div>
+
+<div class="row">
+<div>
+<label>วันที่</label>
+<input type="date" id="date">
+</div>
+
+<div>
+<label>ค่าขยะ (บาท)</label>
+<input type="number" id="trash" value="50">
+</div>
+</div>
+
+
+<div class="section">
+<b>ค่าน้ำ (ขั้นต่ำ 150 บาท / หน่วยละ 18 บาท)</b>
+
+<div class="row">
+<div>
+<label>หน่วยต้นเดือน</label>
+<input type="number" id="water_start" value="10">
+</div>
+
+<div>
+<label>หน่วยสิ้นเดือน</label>
+<input type="number" id="water_end" value="20">
+</div>
+</div>
+
+<p>จำนวนหน่วยที่ใช้: <span id="water_use">0</span> หน่วย</p>
+<p>ค่าน้ำรวม: <span id="water_total">0</span> บาท</p>
+</div>
+
+
+
+<div class="section">
+<b>ค่าไฟ (หน่วยละ 9 บาท)</b>
+
+<div class="row">
+<div>
+<label>หน่วยต้นเดือน</label>
+<input type="number" id="elec_start" value="10">
+</div>
+
+<div>
+<label>หน่วยสิ้นเดือน</label>
+<input type="number" id="elec_end" value="30">
+</div>
+</div>
+
+<p>จำนวนหน่วยที่ใช้: <span id="elec_use">0</span> หน่วย</p>
+<p>ค่าไฟรวม: <span id="elec_total">0</span> บาท</p>
+</div>
+
+
+<div class="section">
+<b>ค่าปรับล่าช้า</b>
+<p>เกินกำหนดปรับวันละ 50 บาท</p>
+<input type="number" id="late_day" value="0">
+<p>ค่าปรับ: <span id="late_total">0</span> บาท</p>
+</div>
+
+
+<div class="section checkbox-row">
+<input type="checkbox" id="parking">
+<label>ใช้บริการที่จอดรถ (ค่าจอด 500 บาท / เดือน)</label>
+</div>
+
+
+<div class="total-box">
+ยอดรวมทั้งหมด: <span id="grand_total">0.00</span> บาท
+</div>
+
+
+<button onclick="calculate()">คำนวณ</button>
+<button onclick="makePDF()">สร้างรายงาน PDF และพิมพ์</button>
+
+</div>
+
+
+<script>
+function calculate(){
+
+  let room = Number(room_price.value);
+  let trashCost = Number(trash.value);
+
+  // water
+  let wUse = Number(water_end.value) - Number(water_start.value);
+  if(wUse < 0) wUse = 0;
+  let wCost = wUse * 18;
+  if(wCost < 150) wCost = 150;
+
+  water_use.innerHTML = wUse.toFixed(2);
+  water_total.innerHTML = wCost.toFixed(2);
+
+  // electric
+  let eUse = Number(elec_end.value) - Number(elec_start.value);
+  if(eUse < 0) eUse = 0;
+  let eCost = eUse * 9;
+
+  elec_use.innerHTML = eUse.toFixed(2);
+  elec_total.innerHTML = eCost.toFixed(2);
+
+  // late
+  let late = Number(late_day.value) * 50;
+  late_total.innerHTML = late.toFixed(2);
+
+  // parking
+  let park = parking.checked ? 500 : 0;
+
+  total = room + wCost + eCost + trashCost + late + park;
+
+  grand_total.innerHTML = total.toFixed(2);
+}
+
+
+async function makePDF(){
+  calculate();
+  const { jsPDF } = window.jspdf;
+  let pdf = new jsPDF();
+
+  pdf.setFontSize(18);
+  pdf.text("ใบแจ้งค่าหอพัก รุ่งแสงอพาร์ทเมนต์", 55, 20);
+
+  pdf.setFontSize(12);
+  pdf.text("เลขห้อง: " + room.value, 20, 40);
+  pdf.text("วันที่: " + date.value, 20, 50);
+
+  pdf.text("ค่าห้อง: " + room_price.value + " บาท", 20, 70);
+  pdf.text("ค่าน้ำ: " + water_total.innerHTML + " บาท (ใช้ " + water_use.innerHTML + " หน่วย)", 20, 85);
+  pdf.text("ค่าไฟ: " + elec_total.innerHTML + " บาท (ใช้ " + elec_use.innerHTML + " หน่วย)", 20, 100);
+  pdf.text("ค่าขยะ: " + trash.value + " บาท", 20, 115);
+  pdf.text("ค่าปรับ: " + late_total.innerHTML + " บาท", 20, 130);
+  pdf.text("ค่าที่จอดรถ: " + (parking.checked?500:0) + " บาท", 20, 145);
+
+  pdf.setFontSize(15);
+  pdf.text("ยอดรวมสุทธิ: " + grand_total.innerHTML + " บาท", 20, 170);
+
+  pdf.save("apartment_bill.pdf");
+}
+</script>
+
+</body>
+</html>
